@@ -1,0 +1,67 @@
+name: PLE first official dev task
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pi-gemini-site-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+    steps:
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+      - name: Prepare official Pi sample for the free Gemini model
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/google-research/ple.git official-ple
+          git -C official-ple fetch --depth 1 origin 5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2
+          git -C official-ple checkout --detach 5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2
+          mkdir entry
+          cp -a official-ple/sample_submissions/pi-opus/. entry/
+          cp official-ple/LICENSE entry/LICENSE
+          sed -i 's/name: pi-opus/name: pi-gemini-baseline/' entry/submission.yaml
+          sed -i 's@model_api: google-cloud/claude-opus-5-5@model_api: gemini/gemini-3.8-flash@' entry/submission.yaml
+          git -C entry init -b main
+          git -C entry add -A
+          git -C entry -c user.name='PLE Smoke' -c user.email='ple-smoke@example.invalid' commit -m 'Package official Pi sample for local Gemini dev run'
+          cd official-ple
+          uv run python -m kit validate ../entry
+          uv tool install harbor==0.20.0 --with websockets
+          command -v harbor
+      - name: Run one checks-only PLE task
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$HF_TOKEN"
+          test -n "$GEMINI_API_KEY"
+          cd official-ple
+          set +e
+          timeout --signal=INT --kill-after=60s 100m uv run python eval/run.py ../entry --tasks data-center-site-model --trials 1 --attempts 1 --out ../first-task-run --no-export > ../first-task-eval.log 2>&1
+          rc=$?
+          set -e
+          echo "Official evaluator exit code: $rc"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path('../first-task-run/results.json')
+          if path.exists():
+              result = json.loads(path.read_text())
+              print('Model:', result.get('model'))
+              print('Complete:', result.get('complete'))
+              for task in result.get('tasks', []):
+                  print('Task:', task.get('id'))
+                  print('Score:', task.get('score'))
+                  print('Status:', task.get('status'))
+                  print('Measured:', task.get('measured'))
+                  print('Seconds:', task.get('seconds'))
+          else:
+              print('No results.json was produced; inspect the run privately before retrying.')
+          PY
+          exit "$rc"
