@@ -19,9 +19,12 @@ jobs:
           git clone --depth 1 https://github.com/google-research/ple.git official-ple
           git -C official-ple fetch --depth 1 origin 5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2
           git -C official-ple checkout --detach 5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2
-          git clone --depth 1 https://github.com/physical-engineerings-last-exam/submission-template.git entry
-          git -C entry fetch --depth 1 origin 22c26a93a9e4974b16e4351faab0e860ff9fb24f
-          git -C entry checkout --detach 22c26a93a9e4974b16e4351faab0e860ff9fb24f
+          mkdir entry
+          cp -a official-ple/sample_submissions/pi-opus/. entry/
+          cp official-ple/LICENSE entry/LICENSE
+          git -C entry init -b main
+          git -C entry add -A
+          git -C entry -c user.name='PLE Smoke' -c user.email='ple-smoke@example.invalid' commit -m 'Package unchanged official Pi sample'
           df -h /
       - name: Build official Pi baseline bundle
         run: |
