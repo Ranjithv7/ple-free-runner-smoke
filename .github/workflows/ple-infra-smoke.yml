@@ -1,0 +1,19 @@
+name: PLE free runner infrastructure smoke
+
+on:
+  workflow_dispatch:
+
+jobs:
+  docker-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Report runner resources
+        run: |
+          set -eu
+          nproc
+          free -h
+          df -h /
+          docker info --format 'Server CPUs: {{.NCPU}}; server memory bytes: {{.MemTotal}}'
+      - name: Run a container
+        run: docker run --rm hello-world
